@@ -71,7 +71,7 @@ curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
 /** Wait for the currently running build to stop, then print a one-line verdict. */
 const WAIT = `for i in $(seq 1 600); do
   sleep 2
-  STATE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild[number,building,result]' | jq -r '.lastBuild | "\\(.number) \\(.building) \\(.result)"')
+  STATE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild%5Bnumber%2Cbuilding%2Cresult%5D' | jq -r '.lastBuild | "\\(.number) \\(.building) \\(.result)"')
   set -- $STATE
   [ "$2" = "false" ] && break
 done
@@ -307,7 +307,7 @@ await shot("jenkins-ready", {
 kubectl -n ${CICD} logs deploy/jenkins | grep -iE 'Configuration as Code|import|Started' | tail -3
 echo
 echo "# the job exists because casc.yaml declared it:"
-curl -s -u admin:admin '${JENKINS}/api/json?tree=jobs[name]' | jq -r '.jobs[].name'
+curl -s -u admin:admin '${JENKINS}/api/json?tree=jobs%5Bname%5D' | jq -r '.jobs[].name'
 echo "# anonymous access is denied:"
 curl -s -o /dev/null -w 'GET /api/json -> HTTP %{http_code}\\n' ${JENKINS}/api/json`,
 });
