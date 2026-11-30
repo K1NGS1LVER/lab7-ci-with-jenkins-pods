@@ -1,0 +1,92 @@
+# CI on GitHub Actions.
+#
+# Deliberately not a copy of the Jenkinsfile. This one proves the app and the manifests on
+# a throwaway cluster: verification, image build, kind on the runner, deploy, same smoke
+# script. Jenkins owns the long-lived cluster; Actions owns the pull-request gate.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BUN_VERSION: "1.4.4"
+
+jobs:
+  verify:
+    name: typecheck and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: ${{ env.BUN_VERSION }}
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bunx tsc --noEmit
+      - name: Test
+        run: bun test
+
+  deploy:
+    name: build and deploy to a throwaway cluster
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: |
+          IMAGE="buildbeacon:ci-${GITHUB_SHA::7}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          docker build -t "$IMAGE" .
+
+      - name: Create cluster
+        run: |
+          kind create cluster --config kind/cluster.yaml
+          kubectl wait --for=condition=Ready node/lab7-control-plane --timeout=120s
+
+      - name: Load image into the node
+        run: kind load docker-image "$IMAGE"
+
+      - name: Deploy
+        run: |
+          export IMAGE="$IMAGE"
+          export BUILD_SHA="$GITHUB_SHA"
+          export BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          export BUILT_BY="github-actions/ci#${GITHUB_RUN_NUMBER}"
+          export BUILD_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          export BUILD_BRANCH="${GITHUB_REF_NAME}"
+          export BUILD_TIME="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          envsubst '${IMAGE} ${BUILD_SHA} ${BUILD_NUMBER} ${BUILT_BY} ${BUILD_URL} ${BUILD_TIME} ${BUILD_BRANCH}' \
+            < k8s/app/deployment.yaml | kubectl apply -f -
+          kubectl apply -f k8s/app/service.yaml
+          kubectl -n lab7 rollout status deployment/buildbeacon --timeout=180s
+
+      - name: Smoke test
+        run: |
+          kubectl -n lab7 port-forward svc/buildbeacon 18080:80 > /tmp/port-forward.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:18080/healthz >/dev/null 2>&1 && break
+            sleep 1
+          done
+          ./scripts/smoke.sh http://localhost:18080 "$GITHUB_RUN_NUMBER"
+
+      - name: Collect evidence
+        if: always()
+        run: |
+          kubectl -n lab7 get pods -o wide || true
+          kubectl -n lab7 describe deployment/buildbeacon | tail -25 || true
+
+      - name: Delete cluster
+        if: always()
+        run: kind delete cluster --name lab7

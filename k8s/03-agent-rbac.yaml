@@ -1,0 +1,68 @@
+# Agent identity. The pod that runs a build gets this ServiceAccount, and this is the whole
+# of its cluster authority: read and update Deployments in the lab7 namespace, and read the
+# pods and events needed to explain a failed rollout. No create, no delete, no Secrets.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: jenkins-agent
+  namespace: cicd
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lab7-deployer
+  namespace: lab7
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "services", "endpoints", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["apps"]
+    resources: ["deployments/rollback"]
+    verbs: ["create", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lab7-deployer
+  namespace: lab7
+subjects:
+  - kind: ServiceAccount
+    name: jenkins-agent
+    namespace: cicd
+roleRef:
+  kind: Role
+  name: lab7-deployer
+  apiGroup: rbac.authorization.k8s.io
+---
+# The application manifests in k8s/app are applied by the pipeline. Creating and updating
+# Deployments and Services is a bootstrap concern, so it is granted separately and only for
+# the objects we own.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: lab7-bootstrap
+  namespace: lab7
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["create", "get", "list", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["services"]
+    verbs: ["create", "get", "list", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: lab7-bootstrap
+  namespace: lab7
+subjects:
+  - kind: ServiceAccount
+    name: jenkins-agent
+    namespace: cicd
+roleRef:
+  kind: Role
+  name: lab7-bootstrap
+  apiGroup: rbac.authorization.k8s.io

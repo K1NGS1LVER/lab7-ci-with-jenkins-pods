@@ -1,0 +1,15 @@
+# Two namespaces on purpose: Jenkins never gets write access to its own namespace beyond
+# the pods it creates, and the app lives somewhere the agent can only touch Deployments.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: cicd
+  labels:
+    lab: lab7
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: lab7
+  labels:
+    lab: lab7
