@@ -72,7 +72,7 @@ curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
 const WAIT = `for i in $(seq 1 600); do
   sleep 2
   STATE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild%5Bnumber%2Cbuilding%2Cresult%5D' | jq -r '.lastBuild | "\\(.number) \\(.building) \\(.result)"')
-  set -- ${=STATE}
+  set -- \${=STATE}
   [ "$2" = "false" ] && break
 done
 echo "build #$1 finished: $3"`;
