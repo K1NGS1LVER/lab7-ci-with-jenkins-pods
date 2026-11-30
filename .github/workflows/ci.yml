@@ -56,7 +56,7 @@ jobs:
           kubectl wait --for=condition=Ready node/lab7-control-plane --timeout=120s
 
       - name: Load image into the node
-        run: kind load docker-image "$IMAGE"
+        run: kind load docker-image --name lab7 "$IMAGE"
 
       - name: Deploy
         run: |
