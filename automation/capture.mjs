@@ -305,7 +305,7 @@ echo "# anonymous access is denied:"
 curl -s -o /dev/null -w 'GET /api/json -> HTTP %{http_code}\\n' ${JENKINS}/api/json`,
 });
 
-await shot("jenkins-ui", {
+await browserShot("jenkins-ui", {
   title: "lab7 — Jenkins, configured by the pipeline itself",
   url: `${JENKINS}/job/${JOB}/`,
   auth: { username: "admin", password: "admin" },
