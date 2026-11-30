@@ -353,7 +353,7 @@ curl -s -u admin:admin '${JENKINS}/job/${JOB}/lastBuild/consoleText' \\
   | grep -E 'Checkout|Install|Typecheck|Unit tests|Build image|Deploy|Smoke test|SMOKE|deploying|rolled out|pushed |Finished' | tail -14`,
 });
 
-await shot("jenkins-build-ui", {
+await browserShot("jenkins-build-ui", {
   title: "lab7 — the build page, with every stage green",
   url: `${JENKINS}/job/${JOB}/lastBuild/`,
   auth: { username: "admin", password: "admin" },
@@ -418,7 +418,7 @@ echo
 curl -s ${APP_URL}/api/info | jq -c '{buildNumber,shortSha,builtBy}'`,
 });
 
-await shot("failed-build-ui", {
+await browserShot("failed-build-ui", {
   title: "lab7 — the same failure, in the Jenkins UI",
   url: `${JENKINS}/job/${JOB}/lastBuild/`,
   auth: { username: "admin", password: "admin" },
@@ -437,7 +437,7 @@ echo
 gh run view "$RUN" --repo ${REPO} --log 2>/dev/null | grep -E 'SMOKE|rolled out|buildbeacon' | tail -5`,
 });
 
-await shot("actions-ui", {
+await browserShot("actions-ui", {
   title: "lab7 — the Actions run",
   url: `https://github.com/${REPO}/actions`,
   height: 820,
