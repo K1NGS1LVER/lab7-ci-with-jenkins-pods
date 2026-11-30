@@ -55,25 +55,28 @@ async function waitForUrl(url, timeout = 120000) {
 }
 
 // The Jenkins UI is behind authentication; a crumb + session cookie is the only way the
-// REST trigger works without a plugin.
-const CURL = `CJ=$(mktemp)
+// REST trigger works without a plugin. PRE records the current build number so the WAIT
+// below can tell a freshly triggered build from the one that was already there.
+const CURL = `PRE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild%5Bnumber%5D' | jq -r '.lastBuild.number // 0')
+CJ=$(mktemp)
 CRUMB=$(curl -s -c "$CJ" -u admin:admin ${JENKINS}/crumbIssuer/api/json | jq -r .crumb)
 curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
-  -X POST '${JENKINS}/job/${JOB}/buildWithParameters' -d 'FORCE_SMOKE_FAILURE=FORCE'`;
+  -X POST '${JENKINS}/job/${JOB}/buildWithParameters' -d 'FORCE_SMOKE_FAILURE=__VAL__'`;
 
 // The first build on a fresh job has to use plain /build: Jenkins only registers the
 // Jenkinsfile `parameters {}` block after the first run, so buildWithParameters 400s until then.
-const BUILD = `CJ=$(mktemp)
+const BUILD = `PRE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild%5Bnumber%5D' | jq -r '.lastBuild.number // 0')
+CJ=$(mktemp)
 CRUMB=$(curl -s -c "$CJ" -u admin:admin ${JENKINS}/crumbIssuer/api/json | jq -r .crumb)
 curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
   -X POST '${JENKINS}/job/${JOB}/build'`;
 
-/** Wait for the currently running build to stop, then print a one-line verdict. */
+/** Wait for a build newer than PRE to stop, then print a one-line verdict. */
 const WAIT = `for i in $(seq 1 600); do
   sleep 2
   STATE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild%5Bnumber%2Cbuilding%2Cresult%5D' | jq -r '.lastBuild | "\\(.number) \\(.building) \\(.result)"')
   set -- \${=STATE}
-  [ "$2" = "false" ] && break
+  [ "$1" -gt "$PRE" ] && [ "$2" = "false" ] && break
 done
 echo "build #$1 finished: $3"`;
 
@@ -409,7 +412,7 @@ await browserShot("app-ui", {
 await shot("build-failure", {
   title: "lab7 — the smoke gate catches a bad deploy",
   note: "FORCE_SMOKE_FAILURE makes the assertion unsatisfiable on purpose",
-  cmd: `${CURL.replace("FORCE", "true")}
+  cmd: `${CURL.replace("__VAL__", "true")}
 ${WAIT}
 echo
 curl -s -u admin:admin '${JENKINS}/job/${JOB}/lastBuild/consoleText' | grep -E 'simulating|SMOKE|rolling|rolled out|Finished' | tail -10`,
