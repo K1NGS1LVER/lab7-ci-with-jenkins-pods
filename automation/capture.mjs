@@ -24,7 +24,7 @@ function strip(s) {
     .replace(/\r/g, "");
 }
 
-function sh(cmd, { timeout = 600000, cwd = ROOT } = {}) {
+function sh(cmd, { timeout = 1200000, cwd = ROOT } = {}) {
   return new Promise((resolve) => {
     const started = Date.now();
     const p = spawn("zsh", ["-lc", cmd], {
@@ -69,7 +69,7 @@ curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
   -X POST '${JENKINS}/job/${JOB}/build'`;
 
 /** Wait for the currently running build to stop, then print a one-line verdict. */
-const WAIT = `for i in $(seq 1 300); do
+const WAIT = `for i in $(seq 1 600); do
   sleep 2
   STATE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild[number,building,result]' | jq -r '.lastBuild | "\\(.number) \\(.building) \\(.result)"')
   set -- $STATE
@@ -180,9 +180,9 @@ async function browserShot(id, { title, url, before, after, height = 780, auth }
     httpCredentials: auth,
   });
   const page = await context.newPage();
-  await page.goto(url, { waitUntil: "networkidle", timeout: 60000 });
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
   if (before) await before(page);
-  await sleep(800);
+  await sleep(2500);
   const contentHeight = await page.evaluate(() => document.body.scrollHeight);
   await page.screenshot({
     path: path.join(SHOTS, name),
