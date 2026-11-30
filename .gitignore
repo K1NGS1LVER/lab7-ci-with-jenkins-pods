@@ -2,7 +2,7 @@ node_modules
 .jenkins
 screenshots
 output
-report/*.pdf
+report
 .build-*
 reports
 .DS_Store
