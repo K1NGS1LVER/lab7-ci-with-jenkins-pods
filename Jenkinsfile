@@ -226,16 +226,16 @@ spec:
               EXPECTED=999999
             fi
 
-            kubectl -n "${APP_NS}" port-forward "svc/${SERVICE}" 18080:80 >/tmp/port-forward.log 2>&1 &
+            kubectl -n "${APP_NS}" port-forward --address 127.0.0.1 "svc/${SERVICE}" 18080:80 >/tmp/port-forward.log 2>&1 &
             PF_PID=$!
             trap 'kill $PF_PID 2>/dev/null || true' EXIT
 
             for i in $(seq 1 30); do
-              if curl -fsS http://localhost:18080/healthz >/dev/null 2>&1; then break; fi
+              if curl -fsS http://127.0.0.1:18080/healthz >/dev/null 2>&1; then break; fi
               sleep 1
             done
 
-            ./scripts/smoke.sh http://localhost:18080 "$EXPECTED"
+            ./scripts/smoke.sh http://127.0.0.1:18080 "$EXPECTED"
           '''
         }
       }
