@@ -221,7 +221,7 @@ spec:
           sh '''#!/bin/sh
             set -eu
             EXPECTED="$(cat .build-tag)"
-            if [ "${FORCE_SMOKE_FAILURE}" = "true" ]; then
+            if [ "${FORCE_SMOKE_FAILURE:-false}" = "true" ]; then
               echo "simulating a bad deploy: expecting build #999999"
               EXPECTED=999999
             fi
