@@ -217,7 +217,8 @@ await shot("project-layout", {
 await shot("publish", {
   title: "lab7 — the pipeline builds what is on GitHub",
   note: "Jenkins clones anonymously, so the source has to be pushed before a build means anything",
-  cmd: `git -c commit.gpgsign=false commit -qam "lab7: capture run" 2>/dev/null || echo "# nothing to commit"
+  cmd: `git add -A
+git -c commit.gpgsign=false commit -qm "lab7: capture run" 2>/dev/null || echo "# nothing to commit"
 git push
 echo
 gh repo view --json name,visibility,url -q '"repo     \\(.name)\\nvisible  \\(.visibility)\\nurl      \\(.url)"'
@@ -349,7 +350,7 @@ await shot("build-green", {
   cmd: `${WAIT}
 echo
 curl -s -u admin:admin '${JENKINS}/job/${JOB}/lastBuild/consoleText' \\
-  | grep -E '\\{ \\((Checkout|Install|Typecheck|Unit tests|Build image|Deploy|Smoke test)\\)|SMOKE|deploying|rolled out|pushed |Finished' | tail -14`,
+  | grep -E 'Checkout|Install|Typecheck|Unit tests|Build image|Deploy|Smoke test|SMOKE|deploying|rolled out|pushed |Finished' | tail -14`,
 });
 
 await shot("jenkins-build-ui", {
