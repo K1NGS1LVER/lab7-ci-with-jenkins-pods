@@ -60,6 +60,7 @@ jobs:
 
       - name: Deploy
         run: |
+          kubectl apply -f k8s/01-namespaces.yaml
           export IMAGE="$IMAGE"
           export BUILD_SHA="$GITHUB_SHA"
           export BUILD_NUMBER="$GITHUB_RUN_NUMBER"
