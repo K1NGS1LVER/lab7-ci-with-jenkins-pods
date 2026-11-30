@@ -61,8 +61,15 @@ CRUMB=$(curl -s -c "$CJ" -u admin:admin ${JENKINS}/crumbIssuer/api/json | jq -r 
 curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
   -X POST '${JENKINS}/job/${JOB}/buildWithParameters' -d 'FORCE_SMOKE_FAILURE=FORCE'`;
 
+// The first build on a fresh job has to use plain /build: Jenkins only registers the
+// Jenkinsfile `parameters {}` block after the first run, so buildWithParameters 400s until then.
+const BUILD = `CJ=$(mktemp)
+CRUMB=$(curl -s -c "$CJ" -u admin:admin ${JENKINS}/crumbIssuer/api/json | jq -r .crumb)
+curl -s -b "$CJ" -c "$CJ" -u admin:admin -H "Jenkins-Crumb: $CRUMB" \\
+  -X POST '${JENKINS}/job/${JOB}/build'`;
+
 /** Wait for the currently running build to stop, then print a one-line verdict. */
-const WAIT = `for i in $(seq 1 200); do
+const WAIT = `for i in $(seq 1 300); do
   sleep 2
   STATE=$(curl -s -u admin:admin '${JENKINS}/job/${JOB}/api/json?tree=lastBuild[number,building,result]' | jq -r '.lastBuild | "\\(.number) \\(.building) \\(.result)"')
   set -- $STATE
@@ -320,7 +327,7 @@ await shot("pod-template", {
 await shot("build-trigger", {
   title: "lab7 — trigger a build, watch the pod appear",
   note: "a crumb and a session cookie, because CSRF protection is on",
-  cmd: `${CURL.replace("FORCE", "false")}
+  cmd: `${BUILD}
 for i in $(seq 1 60); do
   POD=$(kubectl -n ${CICD} get pods -l jenkins=slave -o name 2>/dev/null | head -1)
   [ -n "$POD" ] && break
